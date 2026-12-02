@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b91c1c">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>Alerte Lycée</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#14213d;--mu:#5b667a;--bd:#dde3ee;--ok:#15803d;--ac:#1d4ed8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1320;--card:#161e30;--tx:#eef2fb;--mu:#9aa6bd;--bd:#27324a;--ok:#4ade80;--ac:#6ea0ff}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+h1{font-size:1.2rem;margin:0}.badge{font-size:.75rem;padding:4px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-top:14px}
+.card h2,.card h3{margin:0 0 4px}.muted{color:var(--mu);font-size:.9rem}
+.status{text-align:center;padding:26px 16px}.status h2{font-size:1.5rem}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--ok);margin-right:8px}
+#off{display:none;background:#b45309;color:#fff;text-align:center;padding:10px;font-weight:600}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.t{border:2px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:12px;padding:12px;text-align:left;font:inherit;cursor:pointer}
+.t b{display:block}.t small{color:var(--mu)}.t.sel{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+input,textarea{width:100%;border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:10px;padding:10px;font:inherit}
+.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;background:var(--ac);color:#fff;cursor:pointer}
+.go{width:100%;margin-top:12px;border:0;border-radius:14px;padding:18px;font-size:1.1rem;font-weight:700;color:#fff;background:#b91c1c;position:relative;overflow:hidden;cursor:pointer;user-select:none;touch-action:manipulation}
+.go.lift{background:var(--ok)}.go i{position:absolute;inset:0 auto 0 0;width:0;background:rgba(255,255,255,.35)}.go span{position:relative}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:.9rem;align-items:center}
+.on{color:var(--ok)}.link{background:none;border:0;color:var(--ac);font:inherit;cursor:pointer;text-decoration:underline;padding:0}
+label.chk{display:flex;gap:8px;align-items:center;margin-top:10px}label.chk input{width:auto}
+#alert{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vw;color:#fff;background:var(--c,#b91c1c);overflow:auto}
+#alert.show{display:flex;animation:fl 1s steps(2,jump-none) infinite}@keyframes fl{50%{filter:brightness(.7)}}
+@media(prefers-reduced-motion:reduce){#alert.show{animation:none}}
+#alert .ic{font-size:min(18vw,160px);line-height:1}#alert h1{font-size:clamp(2rem,8vw,6rem);margin:.2em 0;text-transform:uppercase}
+#alert p{font-size:clamp(1.1rem,3.2vw,2.4rem);margin:.3em 0}
+#a-drill{background:#fff;color:#111;font-weight:800;padding:6px 18px;border-radius:99px;font-size:clamp(1rem,2.5vw,2rem)}
+.steps{display:flex;gap:2vw;flex-wrap:wrap;justify-content:center;margin-top:2vh}
+.steps div{background:rgba(0,0,0,.28);border-radius:16px;padding:2vh 2vw;font-size:clamp(1rem,2.6vw,2rem);font-weight:700;min-width:22vw}
+#a-meta{margin-top:3vh;opacity:.9}
+#a-lift{margin-top:3vh;background:#fff;color:#111;border:0;border-radius:12px;padding:12px 22px;font:inherit;font-weight:700;cursor:pointer}
+body.proj .wrap{display:none}
+</style></head><body>
+<div id="off">⚠️ Connexion au serveur perdue – appliquez les procédures de secours (sirène, téléphone). Reconnexion en cours…</div>
+<div class="wrap">
+ <header><h1>🛡️ Alerte Lycée</h1><span class="badge" id="role">Appareil</span></header>
+ <div class="card status" id="status"></div>
+
+ <div class="card" id="loginCard" hidden>
+  <h3>Espace proviseur</h3><div class="muted">Saisissez le mot de passe pour déclencher une alerte.</div>
+  <p><input type="password" id="pw" placeholder="Mot de passe" autocomplete="current-password"></p>
+  <button class="btn" id="login">Se connecter</button> <span class="muted" id="lerr"></span>
+ </div>
+
+ <div class="card" id="admin" hidden>
+  <h3>Console du proviseur</h3>
+  <div class="types" id="types"></div>
+  <textarea id="msg" rows="2" placeholder="Message complémentaire (lieu, bâtiment…)"></textarea>
+  <label class="chk"><input type="checkbox" id="drill"> Exercice (simulation)</label>
+  <button class="go" id="go"><i></i><span></span></button>
+  <p class="muted"><button class="link" id="logout">Se déconnecter</button></p>
+ </div>
+
+ <div class="card" id="devCard" hidden>
+  <h3>Appareils connectés : <span id="cnt">0</span></h3>
+  <div class="muted">Aucune limite. Pour ajouter un appareil, ouvrez simplement ce site dessus.</div>
+  <div id="devs"></div>
+ </div>
+ <div class="card" id="histCard" hidden><h3>Historique</h3><div id="hist"></div></div>
+
+ <div class="card">
+  <h3>Cet appareil</h3>
+  <div class="muted">Nom : <b id="dname"></b> — <button class="link" id="rename">renommer</button> (ex. « Salle 102 »)</div>
+  <p><button class="link" id="proj">Mode projecteur (plein écran, écran toujours allumé)</button> · <button class="link" id="snd">Activer le son</button> · <button class="link" id="loginLink">Espace proviseur</button></p>
+ </div>
+</div>
+
+<div id="alert" role="alertdialog" aria-live="assertive">
+ <span id="a-drill" hidden>EXERCICE</span><div class="ic" id="a-ic"></div><h1 id="a-title"></h1><p id="a-msg"></p>
+ <div class="steps" id="a-steps"></div><div id="a-meta"></div><button id="a-lift" hidden>Lever l’alerte</button>
+</div>
+
+<script>
+const TYPES={
+ intrusion:{ic:"🚨",name:"Attaque / Intrusion",sub:"PPMS – s’échapper ou se cacher",c:"#b91c1c",text:"Alerte attentat – intrusion",steps:["1. S’ÉCHAPPER si la sortie est sûre","2. SE CACHER : verrouiller, barricader, éteindre lumières et sons","3. ALERTER : 17 ou 112 en silence"]},
+ confinement:{ic:"🏠",name:"Confinement",sub:"PPMS – risque majeur",c:"#c2410c",text:"Confinement – restez à l’intérieur",steps:["Rejoindre le local de confinement","Fermer portes et fenêtres, couper la ventilation","Ne pas téléphoner, attendre les consignes"]},
+ incendie:{ic:"🔥",name:"Incendie / Évacuation",sub:"Évacuation générale",c:"#a16207",text:"Évacuation immédiate",steps:["Quitter le bâtiment calmement","Rejoindre le point de rassemblement","Attendre l’appel de l’enseignant"]}
+};
+const $=id=>document.getElementById(id),LS=localStorage;
+const store=(k,v)=>{try{return v===undefined?LS.getItem(k):v===null?LS.removeItem(k):LS.setItem(k,v)}catch(e){}};
+let did=store("did");if(!did){did=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)).replace(/[^\w-]/g,"");store("did",did)}
+let dname=new URLSearchParams(location.search).get("salle")||store("dname")||"Appareil";store("dname",dname);
+let token=store("tok"),sel="intrusion",cur={active:false},audio=null,beepT=null,lastId="",es=null;
+const fmt=t=>new Date(t).toLocaleString("fr-FR");
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+
+/* --- Alerte --- */
+function showAlert(){
+ const a=cur,ov=$("alert");
+ if(a.active&&TYPES[a.type]){
+  const t=TYPES[a.type];ov.style.setProperty("--c",t.c);
+  $("a-ic").textContent=t.ic;$("a-title").textContent=t.text;$("a-msg").textContent=a.message||"";
+  $("a-drill").hidden=!a.drill;$("a-steps").replaceChildren(...t.steps.map(s=>el("div",s)));
+  $("a-meta").textContent="Déclenchée par la direction à "+new Date(a.since).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  $("a-lift").hidden=!token;ov.classList.add("show");
+  if(lastId!==a.id){lastId=a.id;try{navigator.vibrate&&navigator.vibrate([600,200,600,200,600])}catch(e){}}
+  if(!beepT){beep();beepT=setInterval(beep,900)}document.title="🚨 ALERTE – Lycée";
+ }else{ov.classList.remove("show");clearInterval(beepT);beepT=null;lastId="";document.title="Alerte Lycée"}
+ const s=$("status");s.replaceChildren();const h=el("h2");
+ if(a.active)h.textContent=(a.drill?"Exercice":"🚨 Alerte")+" en cours";else{h.append(el("span",null,"dot"),"Aucune alerte en cours")}
+ s.append(h,el("div",a.active?"Suivez les consignes affichées.":"Cet écran passera en alerte automatiquement dès que le proviseur la déclenche.","muted"));
+ const go=$("go");go.classList.toggle("lift",!!a.active);go.querySelector("span").textContent=a.active?"Maintenir 2 s pour LEVER l’alerte":"Maintenir 2 s pour déclencher";
+}
+function beep(){if(!audio)return;try{const o=audio.createOscillator(),g=audio.createGain();o.type="square";o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
+async function sound(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();await audio.resume();$("snd").textContent="Son activé ✓"}catch(e){}}
+document.addEventListener("click",()=>{if(!audio)sound()},{once:true});
+
+/* --- Connexion temps réel (reconnexion automatique) --- */
+function connect(){
+ es=new EventSource("/api/stream?d="+encodeURIComponent(did)+"&n="+encodeURIComponent(dname));
+ es.onmessage=e=>{const m=JSON.parse(e.data);cur=m.alert;$("off").style.display="none";$("cnt").textContent=m.online;showAlert();if(token)loadAdmin()};
+ es.onerror=()=>{$("off").style.display="block"};
+}
+setInterval(()=>{if(es&&es.readyState===2){es.close();connect()}},3000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&es&&es.readyState!==1){es.close();connect()}});
+
+/* --- Proviseur --- */
+const api=async(p,o={})=>{const r=await fetch(p,{...o,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})}});const d=await r.json();if(r.status===401&&token){logout();}if(!r.ok)throw d;return d};
+function types(){$("types").replaceChildren(...Object.entries(TYPES).map(([k,t])=>{const b=el("button",null,"t"+(k===sel?" sel":""));b.style.setProperty("--c",t.c);b.append(el("b",t.ic+" "+t.name),el("small",t.sub));b.onclick=()=>{sel=k;types()};return b}))}
+function ui(){const on=!!token;$("admin").hidden=!on;$("devCard").hidden=!on;$("histCard").hidden=!on;$("role").textContent=on?"Proviseur":"Appareil";if(on)loadAdmin()}
+async function loadAdmin(){
+ try{const d=await api("/api/devices");
+  $("devs").replaceChildren(...d.devices.sort((a,b)=>b.online-a.online||b.last-a.last).map(x=>{const r=el("div",null,"row");r.append(el("span",(x.online?"● ":"○ ")+x.name,x.online?"on":"muted"));const b=el("button","retirer","link");b.onclick=async()=>{await api("/api/devices/"+x.id,{method:"DELETE"});loadAdmin()};r.append(b);return r}));
+  $("hist").replaceChildren(...d.history.slice(0,10).map(h=>{const r=el("div",null,"row");r.append(el("span",h.action+" – "+(TYPES[h.type]?TYPES[h.type].name:"")+(h.drill?" (exercice)":"")),el("span",fmt(h.t),"muted"));return r}));
+ }catch(e){}
+}
+function logout(){token=null;store("tok",null);ui();showAlert()}
+$("login").onclick=async()=>{try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});token=d.token;store("tok",token);$("pw").value="";$("lerr").textContent="";$("loginCard").hidden=true;ui();showAlert()}catch(e){$("lerr").textContent=e.error||"Erreur"}};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("login").click()};
+$("logout").onclick=logout;$("loginLink").onclick=()=>{$("loginCard").hidden=false;$("pw").focus()};
+async function send(active){try{await api("/api/alert",{method:"POST",body:JSON.stringify({active,type:sel,message:$("msg").value,drill:$("drill").checked})})}catch(e){alert(e.error||"Échec : vérifiez la connexion.")}}
+(function(){const el=$("go"),bar=el.querySelector("i");let t,st,raf;const tick=()=>{const p=Math.min(1,(Date.now()-st)/2000);bar.style.width=p*100+"%";if(p<1)raf=requestAnimationFrame(tick)};
+ const rs=()=>{clearTimeout(t);cancelAnimationFrame(raf);bar.style.width="0"};
+ el.addEventListener("pointerdown",e=>{e.preventDefault();st=Date.now();tick();t=setTimeout(()=>{rs();send(!cur.active)},2000)});
+ ["pointerup","pointerleave","pointercancel"].forEach(v=>el.addEventListener(v,rs))})();
+$("a-lift").onclick=()=>send(false);
+
+/* --- Appareil --- */
+$("dname").textContent=dname;
+$("rename").onclick=()=>{const n=prompt("Nom de cet appareil :",dname);if(n&&n.trim()){dname=n.trim().slice(0,40);store("dname",dname);$("dname").textContent=dname;es.close();connect()}};
+let wl;async function awake(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&document.body.classList.contains("proj"))awake()});
+function proj(on){document.body.classList.toggle("proj",on);if(on){sound();awake();document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});store("proj","1")}}
+$("proj").onclick=()=>proj(true);$("snd").onclick=sound;
+if(location.hash==="#projecteur"||store("proj")==="1")proj(true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("proj")){document.body.classList.remove("proj");store("proj",null)}});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+types();showAlert();ui();connect();
+</script></body></html>
